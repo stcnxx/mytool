@@ -496,7 +496,7 @@ footer{background:none!important}
 
 <footer>
   <a href="#" id="srcOpen">データソースと注意事項等</a>
-  <div style="margin-top:4px">版：2026-11-24 12:48</div>
+  <div style="margin-top:4px">版：2026-12-06 08:43</div>
 </footer>
 <div id="srcSheet" hidden>
   <div class="wcs-box">
@@ -1156,10 +1156,13 @@ function periodPlan(w, sl, cur){
   const look = k => { const o = { ...Outfit.dailyLook(k, lvI, sl.key) }; if(kind !== "none") o[kind] = uc[k]; if(sunny){ if(k === "m") o.cap = "#f8fafc"; else o.hat = "#f5deb3"; o.sunglasses = 1; } return o; };
   const tail = kind === "umbrella" ? "＋傘" : kind === "folding" ? "＋折りたたみ傘" : "";
   const sunT = k => sunny && !/帽子/.test(Outfit.DESC[k][lvI]) ? "、帽子・サングラス" : "";
+  // 雨の行に添える降水確率（時間帯の最低〜最高。同じなら1つ）
+  const pps = (h.precipitation_probability || []).length ? idx.map(i => h.precipitation_probability[i]).filter(v => v != null) : [];
+  const popT = pps.length ? (() => { const a = Math.round(Math.min(...pps)), b = Math.round(Math.max(...pps)); return `（降水確率 ${a === b ? a : `${a}〜${b}`}%）`; })() : "";
   const pts = [];
   pts.push(["🌡️", `体感 約${Math.round(feel)}℃（${Math.round(low)}〜${Math.round(high)}℃）`]);
-  if(nowRain) pts.push(["☂️", `いま${wmo(w.current.weather_code)[1]}が降っています`]);
-  else pts.push(kind === "umbrella" ? ["☂️", `${span(wet.length ? wet : maybe)} 雨 最大${max.toFixed(1)}mm/h`] : kind === "folding" ? ["🌂", `${span(maybe)} 雨の可能性`] : ["🌤️", "雨の心配なし"]);
+  if(nowRain) pts.push(["☂️", `いま${wmo(w.current.weather_code)[1]}が降っています${popT}`]);
+  else pts.push(kind === "umbrella" ? ["☂️", `${span(wet.length ? wet : maybe)} 雨 最大${max.toFixed(1)}mm/h${popT}`] : kind === "folding" ? ["🌂", `${span(maybe)} 雨の可能性${popT}`] : ["🌤️", `雨の心配なし${popT}`]);
   // UVは必ず表示（夜や弱いときも）
   pts.push(["🧴", uv == null ? "UV —" : uv >= 3 ? `UV最大${Math.round(uv)}${sunny ? "・帽子とサングラス" : "・日焼け止め"}` : `UV最大${Math.round(uv)}・弱い（対策はほぼ不要）`]);
   if(uv != null && uv >= 8) pts.push(["☀️", "紫外線が非常に強い。長袖や日傘も"]);
@@ -1167,14 +1170,14 @@ function periodPlan(w, sl, cur){
   if(high - low >= 5) pts.push(["🔁", "時間で気温差あり。脱ぎ着しやすく"]);
   // 小さい枠用の短い表記
   const short = [["🌡️", `体感${Math.round(feel)}℃`, `${Math.round(low)}〜${Math.round(high)}℃`],
-    nowRain ? ["☂️", "いま雨", ""] : kind === "umbrella" ? ["☂️", span(wet.length ? wet : maybe), `最大${max.toFixed(1)}mm`] : kind === "folding" ? ["🌂", span(maybe), "雨の可能性"] : ["🌤️", "雨なし", ""]];
+    nowRain ? ["☂️", "いま雨", popT] : kind === "umbrella" ? ["☂️", span(wet.length ? wet : maybe), `最大${max.toFixed(1)}mm${popT}`] : kind === "folding" ? ["🌂", span(maybe), `雨の可能性${popT}`] : ["🌤️", "雨なし", popT]];
   short.push(["🧴", uv == null ? "UV —" : `UV${Math.round(uv)}`, uv == null ? "" : uv >= 8 ? "非常に強い" : uv >= 6 ? "強い・帽子" : uv >= 3 ? "中程度" : "弱い"]);
   return { lv, lvI, kind, look, pts, short, desc:{ m:Outfit.descOf("m", lvI, sl.key) + sunT("m") + tail, f:Outfit.descOf("f", lvI, sl.key) + sunT("f") + tail } };
 }
 function slotHTML(w, sl, big){
   const pl = periodPlan(w, sl, big); if(!pl) return "";
   const figs = `<div class="ofit-figs ${big ? "" : "xs"}">${["m","f"].map(k => Outfit.figure(pl.look(k)).replace("<svg ", `<svg class="${pl.kind === "umbrella" ? "umb" : ""}" `)).join("")}</div>`;
-  const pts = `<ul class="slot-pts">${pl.pts.map(([e, t]) => `<li><span>${ic(e)}</span>${esc(t)}</li>`).join("")}</ul>`;
+  const pts = `<ul class="slot-pts">${pl.pts.map(([e, t]) => `<li><span>${ic(e)}</span>${esc(t).replace(/（降水確率 ([^）]*)）/, (m, v) => `（降水確率 <span style="white-space:nowrap">${v}）</span>`)}</li>`).join("")}</ul>`;
   if(big) return `<div class="slot big">
     <div class="slot-h">${sl.title}<span>（${sl.range}）</span></div>
     <div class="slot-row"><div class="slot-txt"><div class="slot-lv">${CLO[pl.lv[1]]}${pl.lv[2]}</div>
@@ -1183,7 +1186,7 @@ function slotHTML(w, sl, big){
   const main = new Set(["🌡️","☂️","🌂","🌤️","🧴"]), extra = pl.pts.filter(([e]) => !main.has(e));
   return `<div class="slot half">
     <div class="slot-h">${sl.title}<span>（${sl.range}）</span></div>
-    <div class="half-top">${figs}<ul class="half-key">${pl.short.map(([e, a, b]) => `<li><span>${ic(e)}</span><div><b>${esc(a)}</b>${b ? `<i>${esc(b)}</i>` : ""}</div></li>`).join("")}</ul></div>
+    <div class="half-top">${figs}<ul class="half-key">${pl.short.map(([e, a, b]) => `<li><span>${ic(e)}</span><div><b>${esc(a)}</b>${b ? `<i>${esc(b).replace(/（降水確率[^）]*）/, m => { const [x, y] = m.split(" "); return `<span style="white-space:nowrap">${x}</span><wbr><span style="white-space:nowrap">${y}</span>`; })}</i>` : ""}</div></li>`).join("")}</ul></div>
     <div class="slot-lv">${CLO[pl.lv[1]]}${pl.lv[2]}</div>
     <div class="slot-desc"><b>男</b> ${esc(pl.desc.m)}<br><b>女</b> ${esc(pl.desc.f)}</div>
     ${extra.length ? `<ul class="slot-pts">${extra.map(([e, t]) => `<li><span>${ic(e)}</span>${esc(t)}</li>`).join("")}</ul>` : ""}</div>`;
