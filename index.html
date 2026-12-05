@@ -329,7 +329,7 @@ footer{background:none!important}
 .slot-row{display:flex;align-items:flex-start;gap:6px}.slot-txt{flex:1;min-width:0}
 .slot-lv{font-weight:700;font-size:1.05rem;text-shadow:none;display:flex;align-items:center}.slot-lv .clo{width:1.9em;height:1.9em;margin-right:6px;opacity:1}.slot-pts .ico,.half-key .ico{width:1.3em;height:1.3em;margin:0 2px 0 0;vertical-align:-.3em}
 .slot-desc{font-size:.82rem;line-height:1.45;margin-top:2px}
-.slot-pts{list-style:none;margin:4px 0 0;padding:0;font-size:.8rem;line-height:1.5}.slot-pts li{display:flex;gap:4px}.slot-pts span{flex:none;text-shadow:none}
+.slot-pts{list-style:none;margin:4px 0 0;padding:0;font-size:.8rem;line-height:1.5}.slot-pts li{display:flex;gap:4px}.slot-pts li>span:first-child{flex:none;text-shadow:none}.slot-pts li>span+span{min-width:0}
 .slot.big .ofit-figs svg{height:118px}.slot.big .ofit-figs svg.umb{height:128px}
 .slot-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;border-top:1px solid var(--line);margin-top:4px}
 .slot.half{padding-top:8px}.slot.half .slot-h{font-size:.8rem}.slot.half .slot-h span{display:block;white-space:nowrap;font-size:.68rem}.slot.half .slot-row{flex-direction:column-reverse;align-items:stretch}
@@ -496,7 +496,7 @@ footer{background:none!important}
 
 <footer>
   <a href="#" id="srcOpen">データソースと注意事項等</a>
-  <div style="margin-top:4px">版：2026-12-06 08:43</div>
+  <div style="margin-top:4px">版：2026-12-06 08:48</div>
 </footer>
 <div id="srcSheet" hidden>
   <div class="wcs-box">
@@ -1152,8 +1152,9 @@ function periodPlan(w, sl, cur){
   const uv = h.uv_index ? Math.max(0, ...idx.map(i => h.uv_index[i] || 0)) : null;
   const wind = Math.max(0, ...idx.map(i => h.wind_speed_10m[i] || 0));
   const sunny = uv != null && uv >= 6 && lvI < FASH.length - 1 && kind !== "umbrella";
-  const uc = Outfit.umbrellaColors(sl.key);
-  const look = k => { const o = { ...Outfit.dailyLook(k, lvI, sl.key) }; if(kind !== "none") o[kind] = uc[k]; if(sunny){ if(k === "m") o.cap = "#f8fafc"; else o.hat = "#f5deb3"; o.sunglasses = 1; } return o; };
+  // 同時に表示している3つの時間帯は同じ人：服の色・傘の色を同じ種（表示の最初の時間帯）で決める
+  const sd = sl.seed || sl.key, uc = Outfit.umbrellaColors(sd);
+  const look = k => { const o = { ...Outfit.dailyLook(k, lvI, sd) }; if(kind !== "none") o[kind] = uc[k]; if(sunny){ if(k === "m") o.cap = "#f8fafc"; else o.hat = "#f5deb3"; o.sunglasses = 1; } return o; };
   const tail = kind === "umbrella" ? "＋傘" : kind === "folding" ? "＋折りたたみ傘" : "";
   const sunT = k => sunny && !/帽子/.test(Outfit.DESC[k][lvI]) ? "、帽子・サングラス" : "";
   // 雨の行に添える降水確率（時間帯の最低〜最高。同じなら1つ）
@@ -1172,12 +1173,12 @@ function periodPlan(w, sl, cur){
   const short = [["🌡️", `体感${Math.round(feel)}℃`, `${Math.round(low)}〜${Math.round(high)}℃`],
     nowRain ? ["☂️", "いま雨", popT] : kind === "umbrella" ? ["☂️", span(wet.length ? wet : maybe), `最大${max.toFixed(1)}mm${popT}`] : kind === "folding" ? ["🌂", span(maybe), `雨の可能性${popT}`] : ["🌤️", "雨なし", popT]];
   short.push(["🧴", uv == null ? "UV —" : `UV${Math.round(uv)}`, uv == null ? "" : uv >= 8 ? "非常に強い" : uv >= 6 ? "強い・帽子" : uv >= 3 ? "中程度" : "弱い"]);
-  return { lv, lvI, kind, look, pts, short, desc:{ m:Outfit.descOf("m", lvI, sl.key) + sunT("m") + tail, f:Outfit.descOf("f", lvI, sl.key) + sunT("f") + tail } };
+  return { lv, lvI, kind, look, pts, short, desc:{ m:Outfit.descOf("m", lvI, sd) + sunT("m") + tail, f:Outfit.descOf("f", lvI, sd) + sunT("f") + tail } };
 }
 function slotHTML(w, sl, big){
   const pl = periodPlan(w, sl, big); if(!pl) return "";
   const figs = `<div class="ofit-figs ${big ? "" : "xs"}">${["m","f"].map(k => Outfit.figure(pl.look(k)).replace("<svg ", `<svg class="${pl.kind === "umbrella" ? "umb" : ""}" `)).join("")}</div>`;
-  const pts = `<ul class="slot-pts">${pl.pts.map(([e, t]) => `<li><span>${ic(e)}</span>${esc(t).replace(/（降水確率 ([^）]*)）/, (m, v) => `（降水確率 <span style="white-space:nowrap">${v}）</span>`)}</li>`).join("")}</ul>`;
+  const pts = `<ul class="slot-pts">${pl.pts.map(([e, t]) => `<li><span>${ic(e)}</span><span>${esc(t).replace(/（降水確率 ([^）]*)）/, (m, v) => `<span style="white-space:nowrap">（降水確率</span> <span style="white-space:nowrap">${v}）</span>`)}</span></li>`).join("")}</ul>`;
   if(big) return `<div class="slot big">
     <div class="slot-h">${sl.title}<span>（${sl.range}）</span></div>
     <div class="slot-row"><div class="slot-txt"><div class="slot-lv">${CLO[pl.lv[1]]}${pl.lv[2]}</div>
@@ -1193,6 +1194,7 @@ function slotHTML(w, sl, big){
 }
 function renderFashion(w, demo){
   const sl = periodSlots(w, placeNow());
+  for(const x of sl) x.seed = sl[0].key;
   $("#fashion").innerHTML = slotHTML(w, sl[0], true) + `<div class="slot-pair">${slotHTML(w, sl[1], false)}${slotHTML(w, sl[2], false)}</div>`;
   markDemo("fash", "#fashH", demo);
 }
@@ -1517,27 +1519,30 @@ const PAL = {
   cap:["#f8fafc","#1e3a5f","#1f2937","#d9cbb0"], hat:["#f5deb3","#e8d3a8","#f8fafc"]
 };
 function dailyLook(k, i, key){
+  // 服の種類ごとに乱数を分ける：時間帯で体感の段階が違っても、同じ種類の服・靴・小物は同じ色になる
+  const rv = name => rng(`${key}|${k}|${name}`)(), pickN = (name, a) => a[Math.floor(rv(name)*a.length)];
   const r = rng(`${key}|${k}|${i}`), pick = a => a[Math.floor(r()*a.length)];
   const base = LOOK[k][i], o = JSON.parse(JSON.stringify(base));
   // 半袖（上着なし）はTシャツかポロシャツを日ごとにランダム
-  if(o.top.type === "tee" && !o.outer && r() < .5) o.top.type = "polo";
-  const far = (a, ref, d) => { const c = a.filter(x => Math.abs(lum(x) - lum(ref)) >= d); return pick(c.length ? c : a); };
+  if(o.top.type === "tee" && !o.outer && rv("polo") < .5) o.top.type = "polo";
+  // 明暗差が足りる色の中から、種類ごとに決まった順位の色を選ぶ
+  const far = (a, ref, d, name) => { const c = a.filter(x => Math.abs(lum(x) - lum(ref)) >= d), L = c.length ? c : a; return name ? pickN(name, L) : pick(L); };
   // ボトムス → トップス（明暗差40以上）→ 上着（トップスと差30以上）の順に決める
-  const bt = o.bottom.type; o.bottom.col = pick(PAL[bt][k]);
-  const tt = o.top.type; o.top.col = far(PAL[tt][k], o.bottom.col, 40);
+  const bt = o.bottom.type; o.bottom.col = pickN(bt, PAL[bt][k]);
+  const tt = o.top.type; o.top.col = far(PAL[tt][k], o.bottom.col, 40, tt);
   if(o.outer){
     const ot = o.outer.type === "open" ? (o.outer.lapel ? "jacket" : "cardigan") : o.outer.type === "coat" ? (o.outer.belt ? "trench" : o.outer.light ? "light" : "coat") : "down";
-    o.outer.col = far(PAL[ot][k], o.top.col, 30);
-    if(Math.abs(lum(o.outer.col) - lum(o.bottom.col)) < 18 && o.outer.len === "hip") o.bottom.col = far(PAL[bt][k], o.outer.col, 30);
+    o.outer.col = far(PAL[ot][k], o.top.col, 30, ot);
+    if(Math.abs(lum(o.outer.col) - lum(o.bottom.col)) < 18 && o.outer.len === "hip") o.bottom.col = far(PAL[bt][k], o.outer.col, 30, bt);
   }
-  o.shoeCol = pick(PAL[o.shoes] || PAL.sneaker);
+  o.shoeCol = pickN("shoe" + o.shoes, PAL[o.shoes] || PAL.sneaker);
   const coatC = o.outer ? o.outer.col : o.top.col;
-  if(o.scarf) o.scarf = far(PAL.accent, coatC, 35);
-  if(o.beanie) o.beanie = r() < .5 && o.scarf ? o.scarf : far(PAL.accent, coatC, 30);
-  if(o.gloves) o.gloves = r() < .6 && o.scarf ? o.scarf : (o.beanie || far(PAL.accent, coatC, 30));
-  if(o.tights) o.tights = pick(["#2b2b2b","#3a3330","#1f2937"]);
-  if(o.cap) o.cap = pick(PAL.cap);
-  if(o.hat) o.hat = pick(PAL.hat);
+  if(o.scarf) o.scarf = far(PAL.accent, coatC, 35, "scarf");
+  if(o.beanie) o.beanie = rv("beanieSame") < .5 && o.scarf ? o.scarf : far(PAL.accent, coatC, 30, "beanie");
+  if(o.gloves) o.gloves = rv("glovesSame") < .6 && o.scarf ? o.scarf : (o.beanie || far(PAL.accent, coatC, 30, "gloves"));
+  if(o.tights) o.tights = pickN("tights", ["#2b2b2b","#3a3330","#1f2937"]);
+  if(o.cap) o.cap = pickN("cap", PAL.cap);
+  if(o.hat) o.hat = pickN("hat", PAL.hat);
   return o;
 }
 // 傘の色：男女で別々（同じ日は同じ色）
