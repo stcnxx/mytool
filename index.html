@@ -335,8 +335,8 @@ footer{background:none!important}
 .slot.half{padding-top:8px}.slot.half .slot-h{font-size:.8rem}.slot.half .slot-h span{display:block;white-space:nowrap;font-size:.68rem}.slot.half .slot-row{flex-direction:column-reverse;align-items:stretch}
 .slot.half .slot-lv{font-size:.85rem}.slot.half .slot-desc{font-size:.68rem}.slot.half .slot-pts{font-size:.68rem}
 .ofit-figs.xs{justify-content:flex-start}.ofit-figs.xs svg{height:66px}.ofit-figs.xs svg.umb{height:72px}
-.pg-col{flex:none;display:flex;flex-direction:column;align-items:stretch}
-.pg{--pgl:var(--text);margin:4px 8px 6px 6px}.pg.big{margin:4px 16px 2px}.pg.big .pg-t{margin-left:-16px}
+.pg-col{flex:none;display:flex;flex-direction:column;align-items:stretch;min-width:178px}
+.pg{--pgl:var(--text);margin:4px 8px 6px 6px}.pg.big{margin:4px 20px 2px 18px}.pg.big .pg-t{margin-left:-18px}
 html.light-bg .pg,html.light-bg .pg-leg{--pgl:rgba(11,19,36,.85)}html.dark-bg .pg,html.dark-bg .pg-leg{--pgl:rgba(255,255,255,.9)}
 .pg-t{font-size:.62rem;color:var(--muted);margin-bottom:1px;margin-left:-6px}
 .pg-ax{position:relative;height:13px}
@@ -344,8 +344,8 @@ html.light-bg .pg,html.light-bg .pg-leg{--pgl:rgba(11,19,36,.85)}html.dark-bg .p
 .pg-row{display:flex;border:1px solid var(--pgl);border-radius:2px}
 .pg-c{flex:1;min-width:0;text-shadow:none;height:24px;line-height:24px;text-align:center;font-size:.66rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--text);white-space:nowrap;overflow:hidden}
 .pg-c+.pg-c{border-left:1px solid var(--pgl)}
-.pg.sm .pg-c{height:20px;line-height:20px;font-size:.58rem}
-.pg-leg{--pgl:var(--text);position:relative;margin:3px 16px 4px;font-size:.66rem;color:var(--text)}.pg-leg b{position:absolute;top:50%;transform:translateY(-50%);font-weight:700;line-height:1}.pg-leg b:first-child{right:100%;margin-right:3px}.pg-leg b:last-child{left:100%;margin-left:3px}.pg-leg span{display:flex;border:1px solid var(--pgl)}.pg-leg i{flex:1;height:12px}.pg-leg i+i{border-left:1px solid var(--pgl)}
+.pg.sm .pg-c{height:20px;line-height:20px;font-size:.58rem}.pg.big.many .pg-c{font-size:.6rem;letter-spacing:-.06em}
+.pg-leg{--pgl:var(--text);position:relative;margin:3px 20px 4px 18px;font-size:.66rem;color:var(--text)}.pg-leg b{position:absolute;top:50%;transform:translateY(-50%);font-weight:700;line-height:1}.pg-leg b:first-child{right:100%;margin-right:3px}.pg-leg b:last-child{left:100%;margin-left:3px}.pg-leg span{display:flex;border:1px solid var(--pgl)}.pg-leg i{flex:1;height:12px}.pg-leg i+i{border-left:1px solid var(--pgl)}
 .half-top{display:flex;align-items:center;gap:6px;margin:2px 0 4px}
 .half-top .ofit-figs{flex:none}
 .half-key{list-style:none;margin:0;padding:0;font-size:.66rem;line-height:1.25;min-width:0}
@@ -507,7 +507,7 @@ html.light-bg .pg,html.light-bg .pg-leg{--pgl:rgba(11,19,36,.85)}html.dark-bg .p
 
 <footer>
   <a href="#" id="srcOpen">データソースと注意事項等</a>
-  <div style="margin-top:4px">版：2026-12-06 11:26</div>
+  <div style="margin-top:4px">版：2026-12-06 11:38</div>
 </footer>
 <div id="srcSheet" hidden>
   <div class="wcs-box">
@@ -1145,7 +1145,7 @@ function periodSlots(w, now){
   let i = list.findIndex(x => x.end.getTime() > t0); if(i < 0) i = 0;
   // いまの時間帯は、もう過ぎた時間を除いて（今の1時間から）判定する
   const h0 = new Date(now); h0.setMinutes(0,0,0);
-  return list.slice(i, i + 3).map((x, n) => ({ ...x, start:n === 0 && x.start < h0 ? h0 : x.start, title:name(x.p, x.k), name:["午前中","午後","夜"][x.p],
+  return list.slice(i, i + 3).map((x, n) => ({ ...x, start:n === 0 && x.start < h0 ? h0 : x.start, start0:x.start, title:name(x.p, x.k), name:["午前中","午後","夜"][x.p],
     key:new Date(day0.getTime() + x.k*86400e3).toISOString().slice(0,10) + "-" + x.p }));
 }
 function periodPlan(w, sl, cur){
@@ -1168,13 +1168,10 @@ function periodPlan(w, sl, cur){
   const look = k => { const o = { ...Outfit.dailyLook(k, lvI, sd) }; if(kind !== "none") o[kind] = uc[k]; if(sunny){ if(k === "m") o.cap = "#f8fafc"; else o.hat = "#f5deb3"; o.sunglasses = 1; } return o; };
   const tail = kind === "umbrella" ? "＋傘" : kind === "folding" ? "＋折りたたみ傘" : "";
   const sunT = k => sunny && !/帽子/.test(Outfit.DESC[k][lvI]) ? "、帽子・サングラス" : "";
-  // 雨の行に添える降水確率（時間帯の最低〜最高。同じなら1つ）
-  const pps = (h.precipitation_probability || []).length ? idx.map(i => h.precipitation_probability[i]).filter(v => v != null) : [];
-  const popT = pps.length ? (() => { const a = Math.round(Math.min(...pps)), b = Math.round(Math.max(...pps)); return `（降水確率 ${a === b ? a : `${a}〜${b}`}%）`; })() : "";
   const pts = [];
   pts.push(["🌡️", `体感 約${Math.round(feel)}℃（${Math.round(low)}〜${Math.round(high)}℃）`]);
-  if(nowRain) pts.push(["☂️", `いま${wmo(w.current.weather_code)[1]}が降っています${popT}`]);
-  else pts.push(kind === "umbrella" ? ["☂️", `${span(wet.length ? wet : maybe)} 雨 最大${max.toFixed(1)}mm/h${popT}`] : kind === "folding" ? ["🌂", `${span(maybe)} 雨の可能性${popT}`] : ["🌤️", `雨の心配なし${popT}`]);
+  if(nowRain) pts.push(["☂️", `いま${wmo(w.current.weather_code)[1]}が降っています`]);
+  else pts.push(kind === "umbrella" ? ["☂️", `${span(wet.length ? wet : maybe)} 雨 最大${max.toFixed(1)}mm/h`] : kind === "folding" ? ["🌂", `${span(maybe)} 雨の可能性`] : ["🌤️", "雨の心配なし"]);
   // UVは必ず表示（夜や弱いときも）
   pts.push(["🧴", uv == null ? "UV —" : uv >= 3 ? `UV最大${Math.round(uv)}${sunny ? "・帽子とサングラス" : "・日焼け止め"}` : `UV最大${Math.round(uv)}・弱い（対策はほぼ不要）`]);
   if(uv != null && uv >= 8) pts.push(["☀️", "紫外線が非常に強い。長袖や日傘も"]);
@@ -1182,7 +1179,7 @@ function periodPlan(w, sl, cur){
   if(high - low >= 5) pts.push(["🔁", "時間で気温差あり。脱ぎ着しやすく"]);
   // 小さい枠用の短い表記
   const short = [["🌡️", `体感${Math.round(feel)}℃`, `${Math.round(low)}〜${Math.round(high)}℃`],
-    nowRain ? ["☂️", "いま雨", popT] : kind === "umbrella" ? ["☂️", span(wet.length ? wet : maybe), `最大${max.toFixed(1)}mm${popT}`] : kind === "folding" ? ["🌂", span(maybe), `雨の可能性${popT}`] : ["🌤️", "雨なし", popT]];
+    nowRain ? ["☂️", "いま雨", ""] : kind === "umbrella" ? ["☂️", span(wet.length ? wet : maybe), `最大${max.toFixed(1)}mm`] : kind === "folding" ? ["🌂", span(maybe), "雨の可能性"] : ["🌤️", "雨なし", ""]];
   short.push(["🧴", uv == null ? "UV —" : `UV${Math.round(uv)}`, uv == null ? "" : uv >= 8 ? "非常に強い" : uv >= 6 ? "強い・帽子" : uv >= 3 ? "中程度" : "弱い"]);
   return { lv, lvI, kind, look, pts, short, desc:{ m:Outfit.descOf("m", lvI, sd) + sunT("m") + tail, f:Outfit.descOf("f", lvI, sd) + sunT("f") + tail } };
 }
@@ -1192,7 +1189,8 @@ const rainCol = mm => RAIN_COL.find(([v]) => mm >= v) || RAIN_COL[RAIN_COL.lengt
 // 凡例：弱〜強の10色。帯は上の時間帯のゲージと同じ長さで、「弱」「強」は帯の外側
 const pgLegend = () => `<div class="pg-leg"><b>弱</b><span>${RAIN_COL.slice(0, -1).reverse().map(([, c]) => `<i style="background:${c}"></i>`).join("")}</span><b>強</b></div>`;
 function popGauge(w, sl, big){
-  const h = w.hourly, idx = h.time.map((t, i) => [new Date(t), i]).filter(([t]) => t >= new Date(sl.start.getTime() - 3599e3) && t < sl.end).map(([, i]) => i);
+  // 過ぎた時間も含め、時間帯の全体（日の出〜12時など）を出す
+  const st = sl.start0 || sl.start, h = w.hourly, idx = h.time.map((t, i) => [new Date(t), i]).filter(([t]) => t >= new Date(st.getTime() - 3599e3) && t < sl.end).map(([, i]) => i);
   if(!idx.length || !h.precipitation_probability) return "";
   // 8時間を超える時間帯（夜など）は2時間ずつまとめる（降水確率・雨量はその2時間の最大）
   const step = idx.length > 8 ? 2 : 1, bins = [];
@@ -1210,12 +1208,12 @@ function popGauge(w, sl, big){
   // 目盛りの位置は時間の長さに比例（3時間分のマスは1.5倍の幅）
   let acc = 0; const pos = bins.map(b => { const x = acc; acc += b.length; return x; }).concat([idx.length]);
   const lab = ticks.map((t, k) => `<span style="left:${pos[k]/idx.length*100}%">${t}</span>`).join("");
-  return `<div class="pg ${big ? "big" : "sm"}"><div class="pg-t">降水確率（%）${step === 2 ? "・2時間ごと" : ""}</div><div class="pg-ax">${lab}</div><div class="pg-row">${cells}</div></div>`;
+  return `<div class="pg ${big ? "big" : "sm"}${bins.length >= 6 ? " many" : ""}"><div class="pg-t">降水確率（%）${step === 2 ? "・2時間ごと" : ""}</div><div class="pg-ax">${lab}</div><div class="pg-row">${cells}</div></div>`;
 }
 function slotHTML(w, sl, big){
   const pl = periodPlan(w, sl, big); if(!pl) return "";
   const figs = `<div class="ofit-figs ${big ? "" : "xs"}">${["m","f"].map(k => Outfit.figure(pl.look(k)).replace("<svg ", `<svg class="${pl.kind === "umbrella" ? "umb" : ""}" `)).join("")}</div>`;
-  const pts = `<ul class="slot-pts">${pl.pts.map(([e, t]) => `<li><span>${ic(e)}</span><span>${esc(t).replace(/（降水確率 ([^）]*)）/, (m, v) => `<span style="white-space:nowrap">（降水確率</span> <span style="white-space:nowrap">${v}）</span>`)}</span></li>`).join("")}</ul>`;
+  const pts = `<ul class="slot-pts">${pl.pts.map(([e, t]) => `<li><span>${ic(e)}</span><span>${esc(t)}</span></li>`).join("")}</ul>`;
   if(big) return `<div class="slot big">
     <div class="slot-h">${sl.title}<span>（${sl.range}）</span></div>
     <div class="slot-row"><div class="slot-txt"><div class="slot-lv">${CLO[pl.lv[1]]}${pl.lv[2]}</div>
@@ -1224,7 +1222,7 @@ function slotHTML(w, sl, big){
   const main = new Set(["🌡️","☂️","🌂","🌤️","🧴"]), extra = pl.pts.filter(([e]) => !main.has(e));
   return `<div class="slot half">
     <div class="slot-h">${sl.title}<span>（${sl.range}）</span></div>
-    <div class="half-top">${figs}<ul class="half-key">${pl.short.map(([e, a, b]) => `<li><span>${ic(e)}</span><div><b>${esc(a)}</b>${b ? `<i>${esc(b).replace(/（降水確率[^）]*）/, m => { const [x, y] = m.split(" "); return `<span style="white-space:nowrap">${x}</span><wbr><span style="white-space:nowrap">${y}</span>`; })}</i>` : ""}</div></li>`).join("")}</ul></div>
+    <div class="half-top">${figs}<ul class="half-key">${pl.short.map(([e, a, b]) => `<li><span>${ic(e)}</span><div><b>${esc(a)}</b>${b ? `<i>${esc(b)}</i>` : ""}</div></li>`).join("")}</ul></div>
     ${popGauge(w, sl, false)}
     <div class="slot-lv">${CLO[pl.lv[1]]}${pl.lv[2]}</div>
     <div class="slot-desc"><b>男</b> ${esc(pl.desc.m)}<br><b>女</b> ${esc(pl.desc.f)}</div>
