@@ -507,7 +507,7 @@ html.light-bg .pg,html.light-bg .pg-leg{--pgl:rgba(11,19,36,.85)}html.dark-bg .p
 
 <footer>
   <a href="#" id="srcOpen">データソースと注意事項等</a>
-  <div style="margin-top:4px">版：2026-12-06 17:15</div>
+  <div style="margin-top:4px">版：2026-12-07 07:33</div>
 </footer>
 <div id="srcSheet" hidden>
   <div class="wcs-box">
@@ -1061,14 +1061,14 @@ async function loadPops(){
 /* ---------- 服装の目安（日中の体感温度・朝晩の差・雨・風・紫外線から） ---------- */
 // 傘の判定：出かける時間帯（7〜21時。今日は今から）の1時間ごとの雨量と降水確率から
 // ・傘：1mm/h以上の雨がある、または雨が3時間以上続く、または合計3mm以上
-// ・折りたたみ傘：弱い雨（0.2mm/h以上）や、降水確率40%以上の時間がある
+// ・折りたたみ傘：弱い雨（0.2mm/h以上）や、降水確率30%以上の時間がある
 function rainNeed(w, di){
   const h = w.hourly, day = w.daily.time[di], nowH = placeNow().getHours();
   const idx = h.time.map((t, i) => [t, i]).filter(([t]) => t.startsWith(day)).map(([, i]) => i)
     .filter(i => { const hr = +h.time[i].slice(11, 13); return hr >= 7 && hr <= 21 && (di > 0 || hr >= nowH); });
   const mm = i => h.precipitation[i] || 0, pp = i => h.precipitation_probability ? (h.precipitation_probability[i] ?? 0) : 0;
   const wet = idx.filter(i => mm(i) >= 0.5 || (mm(i) >= 0.2 && pp(i) >= 50));
-  const maybe = idx.filter(i => mm(i) >= 0.2 || pp(i) >= 40);
+  const maybe = idx.filter(i => mm(i) >= 0.2 || pp(i) >= 30);
   const max = idx.reduce((m, i) => Math.max(m, mm(i)), 0), total = idx.reduce((s2, i) => s2 + mm(i), 0);
   const span = a => { if(!a.length) return ""; const f = +h.time[a[0]].slice(11, 13), l = +h.time[a[a.length-1]].slice(11, 13) + 1; return l - f <= 1 ? `${f}時ごろ` : `${f}〜${l}時`; };
   const strength = max >= 10 ? "強い雨" : max >= 3 ? "やや強い雨" : max >= 1 ? "雨" : "弱い雨";
@@ -1155,11 +1155,10 @@ function periodPlan(w, sl, cur){
   const feels = idx.map(at), feel = feels.reduce((a, b) => a + b, 0)/feels.length, low = Math.min(...feels), high = Math.max(...feels);
   const lv = FASH.find(f => Math.round(feel) >= f[0]), lvI = FASH.indexOf(lv);
   const mm = i => h.precipitation[i] || 0, pp = i => (h.precipitation_probability || [])[i] ?? 0;
-  const wet = idx.filter(i => mm(i) >= 0.5 || (mm(i) >= 0.2 && pp(i) >= 50)), maybe = idx.filter(i => mm(i) >= 0.2 || pp(i) >= 40);
+  const wet = idx.filter(i => mm(i) >= 0.5 || (mm(i) >= 0.2 && pp(i) >= 50)), maybe = idx.filter(i => mm(i) >= 0.2 || pp(i) >= 30);
   const max = Math.max(0, ...idx.map(mm)), total = idx.reduce((s2, i) => s2 + mm(i), 0);
   const nowRain = cur && rainingNow(w);   // いまの時間帯で実際に降っていれば傘
   const kind = (nowRain || max >= 1 || wet.length >= 3 || total >= 3) ? "umbrella" : maybe.length ? "folding" : "none";
-  const hr = i => +h.time[i].slice(11, 13), span = a => !a.length ? "" : (a.length === 1 ? `${hr(a[0])}時ごろ` : `${hr(a[0])}〜${hr(a[a.length-1]) + 1}時`);
   const uv = h.uv_index ? Math.max(0, ...idx.map(i => h.uv_index[i] || 0)) : null;
   const wind = Math.max(0, ...idx.map(i => h.wind_speed_10m[i] || 0));
   const sunny = uv != null && uv >= 6 && lvI < FASH.length - 1 && kind !== "umbrella";
@@ -1170,16 +1169,14 @@ function periodPlan(w, sl, cur){
   const sunT = k => sunny && !/帽子/.test(Outfit.DESC[k][lvI]) ? "、帽子・サングラス" : "";
   const pts = [];
   pts.push(["🌡️", `体感 約${Math.round(feel)}℃（${Math.round(low)}〜${Math.round(high)}℃）`]);
-  if(nowRain) pts.push(["☂️", `いま${wmo(w.current.weather_code)[1]}が降っています`]);
-  else pts.push(kind === "umbrella" ? ["☂️", `${span(wet.length ? wet : maybe)} 雨 最大${max.toFixed(1)}mm/h`] : kind === "folding" ? ["🌂", `${span(maybe)} 雨の可能性`] : ["🌤️", "雨の心配なし"]);
+  // 雨の行は出さない（降水確率と雨の強さはゲージで見せる）
   // UVは必ず表示（夜や弱いときも）
   pts.push(["🧴", uv == null ? "UV —" : uv >= 3 ? `UV最大${Math.round(uv)}${sunny ? "・帽子とサングラス" : "・日焼け止め"}` : `UV最大${Math.round(uv)}・弱い（対策はほぼ不要）`]);
   if(uv != null && uv >= 8) pts.push(["☀️", "紫外線が非常に強い。長袖や日傘も"]);
   if(wind >= 8) pts.push(["💨", `風 最大${Math.round(wind)}m/s`]);
   if(high - low >= 5) pts.push(["🔁", "時間で気温差あり。脱ぎ着しやすく"]);
   // 小さい枠用の短い表記
-  const short = [["🌡️", `体感${Math.round(feel)}℃`, `${Math.round(low)}〜${Math.round(high)}℃`],
-    nowRain ? ["☂️", "いま雨", ""] : kind === "umbrella" ? ["☂️", span(wet.length ? wet : maybe), `最大${max.toFixed(1)}mm`] : kind === "folding" ? ["🌂", span(maybe), "雨の可能性"] : ["🌤️", "雨なし", ""]];
+  const short = [["🌡️", `体感${Math.round(feel)}℃`, `${Math.round(low)}〜${Math.round(high)}℃`]];
   short.push(["🧴", uv == null ? "UV —" : `UV${Math.round(uv)}`, uv == null ? "" : uv >= 8 ? "非常に強い" : uv >= 6 ? "強い・帽子" : uv >= 3 ? "中程度" : "弱い"]);
   return { lv, lvI, kind, look, pts, short, desc:{ m:Outfit.descOf("m", lvI, sd) + sunT("m") + tail, f:Outfit.descOf("f", lvI, sd) + sunT("f") + tail } };
 }
