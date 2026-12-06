@@ -507,7 +507,7 @@ html.light-bg .pg,html.light-bg .pg-leg{--pgl:rgba(11,19,36,.85)}html.dark-bg .p
 
 <footer>
   <a href="#" id="srcOpen">データソースと注意事項等</a>
-  <div style="margin-top:4px">版：2026-12-06 11:38</div>
+  <div style="margin-top:4px">版：2026-12-06 11:43</div>
 </footer>
 <div id="srcSheet" hidden>
   <div class="wcs-box">
@@ -1200,7 +1200,8 @@ function popGauge(w, sl, big){
   const hr = i => +h.time[i].slice(11, 13);
   const cells = bins.map(b => {
     const p = Math.round(Math.max(...b.map(i => h.precipitation_probability[i] ?? 0))), mm = Math.max(...b.map(i => h.precipitation[i] || 0));
-    const [, bg, fg] = rainCol(mm), none = mm < 0.1;
+    // 雨の量がほぼゼロでも、降水確率が50%以上なら一番弱い色（白）で塗る
+    const [, bg, fg] = rainCol(mm < 0.1 && p >= 50 ? 0.1 : mm), none = mm < 0.1 && p < 50;
     return `<div class="pg-c" style="flex:${b.length}${none ? "" : `;background:${bg};color:${fg}`}">${p}</div>`;
   }).join("");
   // 目盛り：各マスの左端に時刻、最後に終わりの時刻
