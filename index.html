@@ -335,6 +335,17 @@ footer{background:none!important}
 .slot.half{padding-top:8px}.slot.half .slot-h{font-size:.8rem}.slot.half .slot-h span{display:block;white-space:nowrap;font-size:.68rem}.slot.half .slot-row{flex-direction:column-reverse;align-items:stretch}
 .slot.half .slot-lv{font-size:.85rem}.slot.half .slot-desc{font-size:.68rem}.slot.half .slot-pts{font-size:.68rem}
 .ofit-figs.xs{justify-content:flex-start}.ofit-figs.xs svg{height:66px}.ofit-figs.xs svg.umb{height:72px}
+.pg-col{flex:none;display:flex;flex-direction:column;align-items:stretch}
+.pg{--pgl:var(--text);margin:4px 8px 6px 6px}.pg.big{margin:4px 16px 2px}.pg.big .pg-t{margin-left:-16px}
+html.light-bg .pg,html.light-bg .pg-leg{--pgl:rgba(11,19,36,.85)}html.dark-bg .pg,html.dark-bg .pg-leg{--pgl:rgba(255,255,255,.9)}
+.pg-t{font-size:.62rem;color:var(--muted);margin-bottom:1px;margin-left:-6px}
+.pg-ax{position:relative;height:13px}
+.pg-ax span{position:absolute;bottom:1px;transform:translateX(-50%);font-size:.6rem;line-height:1;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg-row{display:flex;border:1px solid var(--pgl);border-radius:2px}
+.pg-c{flex:1;min-width:0;text-shadow:none;height:24px;line-height:24px;text-align:center;font-size:.66rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--text);white-space:nowrap;overflow:hidden}
+.pg-c+.pg-c{border-left:1px solid var(--pgl)}
+.pg.sm .pg-c{height:20px;line-height:20px;font-size:.58rem}
+.pg-leg{--pgl:var(--text);position:relative;margin:3px 16px 4px;font-size:.66rem;color:var(--text)}.pg-leg b{position:absolute;top:50%;transform:translateY(-50%);font-weight:700;line-height:1}.pg-leg b:first-child{right:100%;margin-right:3px}.pg-leg b:last-child{left:100%;margin-left:3px}.pg-leg span{display:flex;border:1px solid var(--pgl)}.pg-leg i{flex:1;height:12px}.pg-leg i+i{border-left:1px solid var(--pgl)}
 .half-top{display:flex;align-items:center;gap:6px;margin:2px 0 4px}
 .half-top .ofit-figs{flex:none}
 .half-key{list-style:none;margin:0;padding:0;font-size:.66rem;line-height:1.25;min-width:0}
@@ -496,7 +507,7 @@ footer{background:none!important}
 
 <footer>
   <a href="#" id="srcOpen">データソースと注意事項等</a>
-  <div style="margin-top:4px">版：2026-12-06 08:48</div>
+  <div style="margin-top:4px">版：2026-12-06 11:26</div>
 </footer>
 <div id="srcSheet" hidden>
   <div class="wcs-box">
@@ -1175,6 +1186,32 @@ function periodPlan(w, sl, cur){
   short.push(["🧴", uv == null ? "UV —" : `UV${Math.round(uv)}`, uv == null ? "" : uv >= 8 ? "非常に強い" : uv >= 6 ? "強い・帽子" : uv >= 3 ? "中程度" : "弱い"]);
   return { lv, lvI, kind, look, pts, short, desc:{ m:Outfit.descOf("m", lvI, sd) + sunT("m") + tail, f:Outfit.descOf("f", lvI, sd) + sunT("f") + tail } };
 }
+// 1時間ごとの降水確率ゲージ：マスの色＝雨の強さ（1時間の雨量mm、弱→強の10色）。雨なしは塗らない
+const RAIN_COL = [[80,"#7030a0","#fff"],[50,"#ff00ff","#fff"],[30,"#ff0000","#fff"],[20,"#ff9900","#1f2937"],[10,"#ffff00","#1f2937"],[5,"#00ff00","#1f2937"],[2,"#3333ff","#fff"],[1,"#6699ff","#fff"],[0.5,"#c8f8ff","#0f2a5c"],[0.1,"#ffffff","#0f2a5c"],[0,"transparent",""]];
+const rainCol = mm => RAIN_COL.find(([v]) => mm >= v) || RAIN_COL[RAIN_COL.length - 1];
+// 凡例：弱〜強の10色。帯は上の時間帯のゲージと同じ長さで、「弱」「強」は帯の外側
+const pgLegend = () => `<div class="pg-leg"><b>弱</b><span>${RAIN_COL.slice(0, -1).reverse().map(([, c]) => `<i style="background:${c}"></i>`).join("")}</span><b>強</b></div>`;
+function popGauge(w, sl, big){
+  const h = w.hourly, idx = h.time.map((t, i) => [new Date(t), i]).filter(([t]) => t >= new Date(sl.start.getTime() - 3599e3) && t < sl.end).map(([, i]) => i);
+  if(!idx.length || !h.precipitation_probability) return "";
+  // 8時間を超える時間帯（夜など）は2時間ずつまとめる（降水確率・雨量はその2時間の最大）
+  const step = idx.length > 8 ? 2 : 1, bins = [];
+  for(let k = 0; k < idx.length; k += step) bins.push(idx.slice(k, k + step));
+  // 2時間ずつで最後に1時間だけ余ったら、前のマスに入れる（半端な細いマスを作らない）
+  if(step === 2 && bins.length > 1 && bins[bins.length - 1].length === 1) bins[bins.length - 2].push(...bins.pop());
+  const hr = i => +h.time[i].slice(11, 13);
+  const cells = bins.map(b => {
+    const p = Math.round(Math.max(...b.map(i => h.precipitation_probability[i] ?? 0))), mm = Math.max(...b.map(i => h.precipitation[i] || 0));
+    const [, bg, fg] = rainCol(mm), none = mm < 0.1;
+    return `<div class="pg-c" style="flex:${b.length}${none ? "" : `;background:${bg};color:${fg}`}">${p}</div>`;
+  }).join("");
+  // 目盛り：各マスの左端に時刻、最後に終わりの時刻
+  const ticks = bins.map(b => hr(b[0])).concat([(hr(bins[bins.length - 1][bins[bins.length - 1].length - 1]) + 1) % 24]);
+  // 目盛りの位置は時間の長さに比例（3時間分のマスは1.5倍の幅）
+  let acc = 0; const pos = bins.map(b => { const x = acc; acc += b.length; return x; }).concat([idx.length]);
+  const lab = ticks.map((t, k) => `<span style="left:${pos[k]/idx.length*100}%">${t}</span>`).join("");
+  return `<div class="pg ${big ? "big" : "sm"}"><div class="pg-t">降水確率（%）${step === 2 ? "・2時間ごと" : ""}</div><div class="pg-ax">${lab}</div><div class="pg-row">${cells}</div></div>`;
+}
 function slotHTML(w, sl, big){
   const pl = periodPlan(w, sl, big); if(!pl) return "";
   const figs = `<div class="ofit-figs ${big ? "" : "xs"}">${["m","f"].map(k => Outfit.figure(pl.look(k)).replace("<svg ", `<svg class="${pl.kind === "umbrella" ? "umb" : ""}" `)).join("")}</div>`;
@@ -1182,12 +1219,13 @@ function slotHTML(w, sl, big){
   if(big) return `<div class="slot big">
     <div class="slot-h">${sl.title}<span>（${sl.range}）</span></div>
     <div class="slot-row"><div class="slot-txt"><div class="slot-lv">${CLO[pl.lv[1]]}${pl.lv[2]}</div>
-      <div class="slot-desc"><b>男</b> ${esc(pl.desc.m)}<br><b>女</b> ${esc(pl.desc.f)}</div>${pts}</div>${figs}</div></div>`;
+      <div class="slot-desc"><b>男</b> ${esc(pl.desc.m)}<br><b>女</b> ${esc(pl.desc.f)}</div>${pts}</div><div class="pg-col">${figs}${(g => g && g + pgLegend())(popGauge(w, sl, true))}</div></div></div>`;
   // 小さい枠：人形の右に体感・雨・UV、下に服装と脱ぎ着などのポイント
   const main = new Set(["🌡️","☂️","🌂","🌤️","🧴"]), extra = pl.pts.filter(([e]) => !main.has(e));
   return `<div class="slot half">
     <div class="slot-h">${sl.title}<span>（${sl.range}）</span></div>
     <div class="half-top">${figs}<ul class="half-key">${pl.short.map(([e, a, b]) => `<li><span>${ic(e)}</span><div><b>${esc(a)}</b>${b ? `<i>${esc(b).replace(/（降水確率[^）]*）/, m => { const [x, y] = m.split(" "); return `<span style="white-space:nowrap">${x}</span><wbr><span style="white-space:nowrap">${y}</span>`; })}</i>` : ""}</div></li>`).join("")}</ul></div>
+    ${popGauge(w, sl, false)}
     <div class="slot-lv">${CLO[pl.lv[1]]}${pl.lv[2]}</div>
     <div class="slot-desc"><b>男</b> ${esc(pl.desc.m)}<br><b>女</b> ${esc(pl.desc.f)}</div>
     ${extra.length ? `<ul class="slot-pts">${extra.map(([e, t]) => `<li><span>${ic(e)}</span>${esc(t)}</li>`).join("")}</ul>` : ""}</div>`;
